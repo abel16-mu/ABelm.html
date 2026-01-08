@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Abel Bingo Pro - Final Admin Edition</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-bg: #2d135d; --header-bg: #3d2175; --gold: #ffcc00;
+            --white: #ffffff; --green: #2ecc71; --light-purple: #4e2b8e; --red: #ff0000;
+        }
+
+        body {
+            background-color: var(--primary-bg); color: var(--white);
+            font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0;
+            user-select: none; overflow-x: hidden;
+        }
+
+        /* --- Winning FX: Red Glow --- */
+        .win-glow {
+            background-color: var(--red) !important;
+            color: white !important;
+            animation: pulse-red 0.4s infinite alternate;
+            z-index: 10;
+        }
+        @keyframes pulse-red {
+            from { box-shadow: 0 0 5px var(--red); transform: scale(1); }
+            to { box-shadow: 0 0 20px var(--red); transform: scale(1.1); }
+        }
+
+        /* --- UI Components --- */
+        .header { background: var(--header-bg); padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; }
+        .sidebar { position: fixed; top: 0; left: -280px; width: 280px; height: 100%; background: white; z-index: 2000; transition: 0.3s; color: #333; }
+        .sidebar.open { left: 0; }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; z-index: 1500; }
+        .menu-item { padding: 16px 20px; border-bottom: 1px solid #eee; cursor: pointer; color: #333; font-weight: bold; display: flex; align-items: center; gap: 12px; }
+
+        .top-win-banner { background: #000; border-bottom: 2px solid var(--gold); text-align: center; padding: 10px 0; display: none; }
+        .top-win-amt { color: var(--gold); font-size: 32px; font-weight: 900; margin: 0; }
+
+        .card-wrapper { margin: 25px auto; width: 95%; max-width: 360px; position: relative; }
+        .card-no-badge { background: var(--gold); color: black; font-weight: 900; padding: 4px 12px; border-radius: 5px 5px 0 0; display: inline-block; font-size: 13px; position: absolute; top: -23px; }
+        .bingo-card-ui { background: white; color: black; border-radius: 0 8px 8px 8px; overflow: hidden; position: relative; }
+        .bingo-letters { display: grid; grid-template-columns: repeat(5, 1fr); background: #000; color: var(--gold); text-align: center; font-weight: 900; font-size: 22px; padding: 10px 0; }
+        
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        td { border: 1px solid #ddd; height: 52px; text-align: center; font-weight: 900; font-size: 20px; }
+        .marked { background: var(--green); color: white; }
+
+        .btn-main { background: var(--gold); color: black; border: none; width: 92%; padding: 15px; margin: 10px 4%; border-radius: 10px; font-weight: bold; font-size: 17px; cursor: pointer; }
+        .page { display: none; padding-bottom: 30px; }
+        .active-page { display: block; }
+
+        input, select { width: 100%; padding: 15px; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 12px; box-sizing: border-box; }
+        .bank-info-box { background: rgba(255,255,255,0.1); padding: 15px; border-radius: 10px; border: 1px solid var(--gold); margin-bottom: 20px; }
+
+        .master-board { display: grid; grid-template-columns: repeat(15, 1fr); gap: 1px; background: #000; }
+        .mn-box { font-size: 7px; height: 16px; display: flex; align-items: center; justify-content: center; background: #333; color: #777; }
+        .mn-active { background: var(--gold) !important; color: black !important; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay" class="overlay" onclick="toggleSidebar()"></div>
+
+    <div id="sidebar" class="sidebar">
+        <div style="padding: 25px; background: #f8f9fa; text-align: center; color: var(--primary-bg); border-bottom: 1px solid #ddd;">
+            <h2 style="margin:0;">ABEL BINGO</h2>
+        </div>
+        <div class="menu-item" onclick="showPage('home-page'); toggleSidebar()"><i class="fas fa-home"></i> Home</div>
+        <div class="menu-item" onclick="showPage('deposit-page'); toggleSidebar()"><i class="fas fa-plus-circle"></i> Deposit</div>
+        <div class="menu-item" onclick="showPage('withdraw-page'); toggleSidebar()"><i class="fas fa-wallet"></i> Withdraw</div>
+    </div>
+
+    <div class="header">
+        <i class="fas fa-bars" onclick="toggleSidebar()" style="color:var(--gold); font-size:24px; cursor:pointer;"></i>
+        <div style="background:var(--gold); color:black; padding:5px 15px; border-radius:20px; font-weight:bold;" id="wallet">ETB 0.00</div>
+    </div>
+
+    <div id="win-banner" class="top-win-banner">
+        <h1 class="top-win-amt" id="top-win-amt">0 ETB</h1>
+        <small style="color:var(--gold);">Winner Prize (80%)</small>
+    </div>
+
+    <div id="home-page" class="page active-page">
+        <div style="text-align:center; padding: 20px;">
+            <h3>Welcome to Abel Bingo</h3>
+            <small>House Cut: 20% | Prize: 80%</small>
+        </div>
+        <div id="stake-list"></div>
+    </div>
+
+    <div id="select-page" class="page">
+        <div style="padding:15px; display:flex; justify-content:space-between; align-items:center;">
+            <button onclick="showPage('home-page')" style="background:none; border:none; color:white; font-size:22px;"><i class="fas fa-arrow-left"></i></button>
+            <b>ካርቴላ ይምረጡ</b>
+            <span>Selected: <b id="cCount" style="color:var(--gold);">0</b></span>
+        </div>
+        <div id="grid400" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; padding:15px; max-height:400px; overflow-y:auto;"></div>
+        <button class="btn-main" onclick="startGame()">CONFIRM & PLAY</button>
+    </div>
+
+    <div id="game-page" class="page">
+        <div class="master-board" id="masterBoard"></div>
+        <div style="text-align:center; padding: 15px;">
+            <div id="bigN" style="font-size:80px; font-weight:900; color:var(--gold);">--</div>
+            <p id="ballText" style="color:var(--gold); font-weight:bold;">BALLS: 0/75</p>
+        </div>
+        <div id="cardsArea"></div>
+        <button class="btn-main" style="background:var(--green); color:white;" onclick="checkWin()">BINGO! 🏆</button>
+    </div>
+
+    <div id="deposit-page" class="page" style="padding:20px;">
+        <h3>Deposit Money</h3>
+        <div class="bank-info-box">
+            <p><b>Bank:</b> CBE (ንግድ ባንክ)</p>
+            <p><b>Name:</b> Abel Bingo Admin</p>
+            <p><b>Acc:</b> 1000088634431</p>
+        </div>
+        <input type="number" id="dep-amount" placeholder="የብር መጠን">
+        <input type="text" id="dep-ref" placeholder="የመለያ ቁጥር (Transaction ID)">
+        <button class="btn-main" onclick="notifyAdmin('Deposit')">I HAVE PAID</button>
+    </div>
+
+    <div id="withdraw-page" class="page" style="padding:20px;">
+        <h3>Withdraw Money</h3>
+        <input type="text" id="wit-name" placeholder="ሙሉ ስም">
+        <input type="number" id="wit-acc" placeholder="የባንክ አካውንት">
+        <input type="number" id="wit-amount" placeholder="የሚወጣው ብር">
+        <button class="btn-main" onclick="notifyAdmin('Withdraw')">SUBMIT REQUEST</button>
+    </div>
+
+    <script>
+        // --- !!! ማስተካከያ !!! ---
+        const BOT_TOKEN = "እዚህ_ጋር_የቦት_ቶክን_ያስገቡ"; 
+        const ADMIN_ID = "እዚህ_ጋር_የቴሌግራም_ID_ያስገቡ"; 
+        // -------------------------
+
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        let userName = tg.initDataUnsafe?.user?.first_name || "Guest";
+
+        let balance = 0, selected = [], currentStake = 0, cards = {}, timer = null, drawnBalls = [];
+
+        function toggleSidebar() { 
+            const sb = document.getElementById('sidebar'); sb.classList.toggle('open');
+            document.getElementById('overlay').style.display = sb.classList.contains('open') ? 'block' : 'none';
+        }
+
+        function showPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+            document.getElementById(id).classList.add('active-page');
+            document.getElementById('win-banner').style.display = (id === 'game-page') ? 'block' : 'none';
+            if(id === 'home-page') loadRooms();
+        }
+
+        function loadRooms() {
+            const list = document.getElementById('stake-list'); list.innerHTML = '';
+            [10, 20, 50, 100].forEach(amt => {
+                let d = document.createElement('div');
+                d.style.cssText = "display:flex; justify-content:space-between; align-items:center; background:var(--light-purple); margin:10px; padding:15px; border-radius:12px;";
+                d.innerHTML = `<b>${amt} ETB Stake</b> <button onclick="openSelect(${amt})" style="background:var(--gold); border:none; padding:10px 20px; border-radius:8px; font-weight:bold;">Play</button>`;
+                list.appendChild(d);
+            });
+        }
+
+        function openSelect(amt) { currentStake = amt; selected = []; showPage('select-page'); }
+
+        const grid = document.getElementById('grid400');
+        for(let i=1; i<=400; i++) {
+            let b = document.createElement('button'); b.textContent = i;
+            b.style.cssText = "background:#444; color:white; border:none; padding:12px 0; border-radius:5px;";
+            b.onclick = () => {
+                if(selected.includes(i)) { selected = selected.filter(x=>x!==i); b.style.background='#444'; }
+                else { selected.push(i); b.style.background='var(--gold)'; b.style.color='black'; }
+                document.getElementById('cCount').textContent = selected.length;
+            }; grid.appendChild(b);
+        }
+
+        function startGame() {
+            if(selected.length === 0) return alert("ካርቴላ ይምረጡ!");
+            let totalIn = selected.length * currentStake;
+            let jackpot = Math.floor(totalIn * 0.80);
+            document.getElementById('top-win-amt').textContent = jackpot + " ETB";
+            showPage('game-page'); renderCards(); startCalling();
+        }
+
+        function renderCards() {
+            const area = document.getElementById('cardsArea'); area.innerHTML = "";
+            selected.forEach(id => {
+                let wrap = document.createElement('div'); wrap.className='card-wrapper';
+                wrap.innerHTML = `<div class="card-no-badge">CARD #${id}</div>
+                    <div class="bingo-card-ui">
+                        <div class="bingo-letters"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div>
+                        <table id="table-${id}"></table>
+                    </div>`;
+                let table = wrap.querySelector('table');
+                let matrix = [];
+                for(let r=0; r<5; r++) {
+                    let row = table.insertRow(); let rowD = [];
+                    for(let c=0; c<5; c++) {
+                        let td = row.insertCell(); let v = (r===2 && c===2) ? "FREE" : Math.floor(Math.random()*15) + (c*15) + 1;
+                        td.textContent = v; td.dataset.val = v; if(v === "FREE") td.classList.add('marked');
+                        rowD.push(td);
+                    } matrix.push(rowD);
+                }
+                cards[id] = matrix; area.appendChild(wrap);
+            });
+        }
+
+        function startCalling() {
+            drawnBalls = [];
+            document.getElementById('masterBoard').innerHTML = '';
+            for(let i=1; i<=75; i++) {
+                let d = document.createElement('div'); d.className='mn-box'; d.id='m-'+i; d.textContent=i; document.getElementById('masterBoard').appendChild(d);
+            }
+            timer = setInterval(() => {
+                if(drawnBalls.length >= 75) return clearInterval(timer);
+                let n; do { n = Math.floor(Math.random()*75)+1; } while(drawnBalls.includes(n));
+                drawnBalls.push(n); 
+                document.getElementById('bigN').textContent = n;
+                document.getElementById('m-'+n).classList.add('mn-active');
+                document.querySelectorAll('td').forEach(td => { if(td.dataset.val == n) td.classList.add('marked'); });
+            }, 4000);
+        }
+
+        function checkWin() {
+            for(let id in cards) {
+                let m = cards[id];
+                const isM = (r, c) => m[r][c].classList.contains('marked');
+                let winCells = [];
+
+                // Horizontal & Vertical
+                for(let i=0; i<5; i++) {
+                    if([0,1,2,3,4].every(j => isM(i, j))) { winCells = [0,1,2,3,4].map(j => m[i][j]); break; }
+                    if([0,1,2,3,4].every(j => isM(j, i))) { winCells = [0,1,2,3,4].map(j => m[j][i]); break; }
+                }
+                // Diagonals
+                if(winCells.length === 0 && [0,1,2,3,4].every(i => isM(i, i))) winCells = [0,1,2,3,4].map(i => m[i][i]);
+                if(winCells.length === 0 && [0,1,2,3,4].every(i => isM(i, 4-i))) winCells = [0,1,2,3,4].map(i => m[i][4-i]);
+                // 4 Corners
+                if(winCells.length === 0 && isM(0,0) && isM(0,4) && isM(4,0) && isM(4,4)) winCells = [m[0][0], m[0][4], m[4][0], m[4][4]];
+
+                if(winCells.length > 0) {
+                    clearInterval(timer);
+                    winCells.forEach(td => td.classList.add('win-glow'));
+                    notifyAdmin("WINNER", `Card #${id} won ${document.getElementById('top-win-amt').textContent}`);
+                    alert("🎉 BINGO! Card #" + id + " Won!"); 
+                    location.reload(); return;
+                }
+            }
+            alert("ገና አልሞላም!");
+        }
+
+        async function notifyAdmin(type, extra = "") {
+            let msg = `🔔 *ABEL BINGO ALERT*\nType: ${type}\nUser: ${userName}\n`;
+            if(type === 'Deposit') msg += `Amount: ${document.getElementById('dep-amount').value} ETB\nRef: ${document.getElementById('dep-ref').value}`;
+            if(type === 'Withdraw') msg += `Amount: ${document.getElementById('wit-amount').value} ETB\nAccount: ${document.getElementById('wit-acc').value}\nName: ${document.getElementById('wit-name').value}`;
+            if(type === 'WINNER') msg += `Detail: ${extra}`;
+
+            const url = `https://api.telegram.org/bot${8364691108:AAE9Q_P9dO8Wc1Wyyhuxk1EMCb1c3_9iPvw}/sendMessage?chat_id=${7032560728}&text=${encodeURIComponent(msg)}&parse_mode=Markdown`;
+            await fetch(url);
+            alert("ጥያቄዎ ተልኳል! አድሚኑን ይጠብቁ።");
+            showPage('home-page');
+        }
+
+        loadRooms();
+    </script>
+</body>
+</html>
